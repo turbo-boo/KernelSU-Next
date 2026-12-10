@@ -207,8 +207,9 @@ static void hook_selinux_status_open(void)
 		return;
 	}
 
-	if (!ops->open) {
-		pr_err("ksu_selinux_hide: sel_handle_status_ops->open is NULL\n");
+	/* A second hook would save itself as the original and recurse forever */
+	if (!ops->open || ops->open == my_sel_open_handle_status) {
+		pr_err("ksu_selinux_hide: sel_handle_status_ops->open is NULL or already hooked\n");
 		return;
 	}
 	
@@ -294,6 +295,13 @@ page_ok:
 
 void __init ksu_selinux_hide_init(void)
 {
+	static bool initialized;
+
+	/* Called from both the hook manager and ksu init: start one thread only */
+	if (initialized)
+		return;
+	initialized = true;
+
 	if (ksu_register_feature_handler(&selinux_hide_status_handler))
 		pr_err("ksu_selinux_hide: failed to register feature handler\n");
 
